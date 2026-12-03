@@ -1,12 +1,11 @@
 # 拟物阅读 · Neumo Reader
 
 一个专注阅读的轻量桌面 Markdown / 纯文本阅读器，采用暖米白新拟物（Soft UI）界面。
-基于 Tauri 2 + React 构建。
+Windows 版使用 Win32、Direct2D 与 DirectWrite 原生绘制，运行时不加载 WebView2。
 
 ## 功能
 
-- **Markdown 阅读**：GFM（表格、任务列表、删除线、自动链接）、KaTeX 数学公式、GitHub 风格提示块
-  （`> [!NOTE]` 等）、可选的安全 HTML 渲染、代码块一键复制、相对路径图片。
+- **Markdown 阅读**：GFM（表格、任务列表、删除线、自动链接）、原生 LaTeX 数学公式、GitHub 风格提示块（`> [!NOTE]` 等）、常用 HTML 标记、代码块一键复制，以及本地、远程和内嵌位图。
 - **纯文本阅读**：`.txt` `.log` `.json` `.yaml` 等任意文本文件；自动识别 UTF-8 / UTF-16 / GB18030 编码。
 - **多段选择和批注**：在正文拖选一段，再按住 `Ctrl` 拖选其他位置；`Ctrl` 单击可加选一个词。浮动工具栏可以复制、划线、高亮或写注释，多段按正文顺序复制。点击已有标记可修改或删除；批注随文件保存在阅读器数据目录，不改动原文。
 - **编辑原文**：点标题栏铅笔（`Ctrl+E`）在当前阅读位置编辑，选中文字后可直接定位到选区开头。`Ctrl+S` 保存，再按 `Ctrl+E` 从编辑处继续阅读。切换文件保留草稿和光标，关闭或退出前会询问是否放弃未保存的修改。保存保留原编码和主要换行格式；原文件另有改动时保留草稿，不覆盖磁盘版本。
@@ -20,13 +19,13 @@
 
 ## 便携版
 
-在软件所在文件夹放一个 `portable.flag` 文件即为便携模式：设置、最近文件、阅读位置、窗口大小位置以及 WebView2 缓存
+在软件所在文件夹放一个 `portable.flag` 文件即为便携模式：设置、最近文件、阅读位置、批注和窗口大小位置
 都保存在同目录的 `data` 文件夹，不写入用户目录，可以连同文件夹一起拷走。
 Releases 中的 `*_x64-portable.zip` 已经带好了这个文件，解压即用。
 
 - 软件目录不可写时（如 `C:\Program Files`）会自动改用用户目录，并在启动时提示。
 - 设置 → 数据 中可以看到当前模式和数据目录。
-- 本地生成便携版：`npm run tauri build` 后运行 `npm run pack:portable`。
+- 本地生成便携版：运行 `./scripts/pack-portable.ps1`。
 
 ## 后台运行
 
@@ -56,7 +55,7 @@ Releases 中的 `*_x64-portable.zip` 已经带好了这个文件，解压即用�
 | `` Alt+Shift+` `` | 调整模式：用鼠标拖动标题栏移动、拖右下角缩放 |
 
 - **步骤卡片**（默认）：一次只显示一节或一步。有序列表和任务列表的每一项会拆成单独的卡片，列表前的说明放在第一步；也可以在设置里改成按章节拆分。按住偷看超过 1 秒、松开后，下次偷看会直接显示下一步（可在设置中关闭）。
-- 悬浮层显示主窗口当前的文件，并从主窗口的阅读位置开始；在悬浮层里翻到哪，主窗口也会跟过去。
+- 悬浮层开启时，切文件会立即同步正文及对应位置；旧文件的进度独立保存。主窗口与悬浮层可双向同步阅读位置。
 - 滚动、翻页、换节热键只在悬浮层显示时生效，平时不占用这些按键。
 - 设置 → 悬浮层 中可以用旋钮调整背景不透明度（0–100%，文字始终不透明），以及背景模糊和字号。
 - 透明背景下文字使用无模糊的细描边；背景不透明度低于 50% 时，自动使用浅色文字配深色描边，方便在明暗游戏画面上阅读。
@@ -81,28 +80,18 @@ Releases 中的 `*_x64-portable.zip` 已经带好了这个文件，解压即用�
 
 ## 开发
 
-需要 Node.js 20+、Rust（stable）以及 Tauri 2 的系统依赖。
+需要 Windows 10/11 x64、Rust stable 和 MSVC C++ 生成工具。便携版可直接运行，不需要 Node.js 或 WebView2。
 
-```bash
-npm install
-npm run tauri dev      # 开发调试
-npm run tauri build    # 打包（Windows 输出 NSIS 安装包）
+```powershell
+cargo run --locked
+cargo test --locked
+./scripts/pack-portable.ps1
+./scripts/pack-installer.ps1  # 需要 NSIS 3
 ```
 
 ## 发布新版本
 
-推送 `v*.*.*` 格式的 tag 时，GitHub Actions 会构建 Windows 安装版和便携版并发布到 Releases。
-工作流只在推送 tag 时运行，没有定时任务，普通 push 和 PR 都不会触发。
-
-```bash
-npm run version:set -- 0.1.1        # 同步修改 package.json / tauri.conf.json / Cargo.toml 等文件的版本号
-git commit -am "release: v0.1.1"
-git tag v0.1.1
-git push && git push origin v0.1.1  # 推送 tag 后开始自动构建
-```
-
-如果 tag 和文件里的版本号不一致，工作流会在第一步报错并停止，不会继续构建。
-也可以不用 Actions，在本地运行 `npm run tauri build` 后用 `gh release create` 手动上传安装包。
+运行 `./scripts/set-version.ps1 -Version 0.5.1` 同步 Cargo 版本，提交后再推送对应的 `v0.5.1` 标签。GitHub Actions 仅在版本标签上构建、测试并发布 Windows x64 安装版和便携版。
 
 ## 设计规范（Soft UI）
 
@@ -117,12 +106,8 @@ git push && git push origin v0.1.1  # 推送 tag 后开始自动构建
 | 文字 | 主 `#23201D`，次 `#6E655E`；几何无衬线 Outfit，数字用等宽 JetBrains Mono |
 | 动效 | 弹簧曲线 `cubic-bezier(.34,1.56,.64,1)`，120–300ms |
 
-拟物效果只用于可交互元素，正文与表格保持平整。设计变量集中在 `src/styles/neu.css` 顶部。
+拟物效果只用于可交互元素，正文与表格保持平整。设计变量见 [theme.rs](src/theme.rs)，弹簧动效见 [anim.rs](src/anim.rs)。
 
 ## 许可
 
-MIT，详见 [LICENSE](./LICENSE)。
-
-## 致谢
-
-本项目最初参考并改写自 [花笺 Floral Notepaper](https://github.com/Achilng/floral-notepaper)（MIT License，© Achilng），感谢原作者的开源工作。拟物阅读是独立项目，不跟随上游更新，详见 [NOTICE.md](./NOTICE.md)。
+MIT，详见 [LICENSE](./LICENSE)。第三方组件及字体的许可见 [NOTICE.md](./NOTICE.md)。
